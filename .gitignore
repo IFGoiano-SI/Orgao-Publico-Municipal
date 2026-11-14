@@ -1,0 +1,15 @@
+# .gitignore — o que NUNCA deve ir para o GitHub.
+
+# Chaves PRIVADAS (SSH ou GPG) jamais podem ser publicadas: quem tiver o arquivo se passa pelo dono.
+# (as chaves do laboratório são geradas dentro dos containers e não saem de lá; isto é uma proteção extra)
+*.key
+*_ed25519
+*_rsa
+id_*
+!*.pub
+
+# Arquivo de credenciais em texto claro (a demonstração GPG só publica a versão cifrada .asc)
+credenciais.env
+
+# Notas internas de trabalho
+.agents/

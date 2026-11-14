@@ -1,0 +1,10 @@
+# .gitattributes — força quebra de linha LF (padrão Linux) em todos os arquivos de texto.
+# Motivo: no Windows o Git pode converter LF -> CRLF no checkout (core.autocrlf=true).
+# Um script bash com CRLF quebra ("bash\r: No such file or directory") e um sshd_config
+# com CRLF faz o sshd ler "secadmin\r" como nome de usuário. Por isso o LF é obrigatório aqui.
+* text=auto eol=lf
+
+# Arquivos binários: o Git não deve tentar converter nada neles.
+*.png binary
+*.jpg binary
+*.pdf binary
