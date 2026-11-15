@@ -1,0 +1,164 @@
+# =============================================================================
+# docker-compose.yml — Topologia do laboratório (Grupo 8 — Órgão Público Municipal)
+#
+#   [atacante 10.88.0.20] --- WAN 10.88.0.0/24 --- [servidor 10.88.0.10 | 10.88.1.10] --- LAN 10.88.1.0/24 --- [interno 10.88.1.20]
+#
+# O servidor é o ÚNICO container ligado às duas redes: todo tráfego WAN <-> LAN atravessa
+# o iptables dele (cadeia FORWARD), exatamente como um firewall de perímetro real.
+# Nenhuma porta é publicada no host ("ports:"), então nada do laboratório fica exposto fora do Docker.
+# =============================================================================
+
+# Nome EXCLUSIVO do projeto: prefixa containers/redes/volumes e não colide com outros projetos Docker.
+name: segtrab
+
+# Lista dos containers do laboratório.
+services:
+  # ---------------------------------------------------------------------------
+  # SERVIDOR: firewall/roteador + Portal da Transparência + SSH endurecido + GPG + integridade
+  # ---------------------------------------------------------------------------
+  servidor:
+    # Como construir a imagem deste serviço.
+    build:
+      # Pasta onde está o Dockerfile.
+      context: .
+      # Usa o estágio "servidor" do Dockerfile (imagem enxuta, sem ferramentas de ataque).
+      target: servidor
+    # Nome da imagem gerada.
+    image: segtrab/servidor:1.0
+    # Nome fixo do container (facilita os comandos e evita conflito com outros projetos).
+    container_name: segtrab-servidor
+    # Nome de máquina mostrado no prompt e nos logs.
+    hostname: servidor
+    # Usa um init mínimo (tini) como PID 1: recolhe processos "zumbis" e repassa sinais (desligamento rápido).
+    init: true
+    # Capacidades extras do Linux concedidas ao container.
+    cap_add:
+      # Menor privilégio: concede SÓ a capacidade de administrar rede (iptables, rotas).
+      # NÃO usamos "privileged: true", que daria acesso quase total ao host.
+      - NET_ADMIN
+    # Parâmetros do kernel válidos só dentro deste container.
+    sysctls:
+      # Liga o roteamento IPv4: o servidor encaminha pacotes entre WAN e LAN (papel de roteador).
+      net.ipv4.ip_forward: "1"
+    # Pastas e volumes montados no container.
+    volumes:
+      # Pasta .ssh do secadmin = volume onde a estação do administrador publica a chave PÚBLICA.
+      # ":ro" (somente leitura): nem um invasor dentro do servidor consegue incluir chaves novas ali.
+      - chave_admin:/home/secadmin/.ssh:ro
+      # Pasta do host onde o servidor grava os entregáveis (chave pública GPG e arquivo cifrado).
+      - ./entregaveis:/entregaveis
+    # Redes às quais o servidor se conecta (as duas: ele é o roteador entre elas).
+    networks:
+      # Interface externa.
+      wan:
+        # IP estático do servidor na rede externa (WAN).
+        ipv4_address: 10.88.0.10
+      # Interface interna.
+      lan:
+        # IP estático do servidor na rede interna (LAN).
+        ipv4_address: 10.88.1.10
+
+  # ---------------------------------------------------------------------------
+  # ATACANTE: simula a internet/um invasor (só enxerga a WAN)
+  # ---------------------------------------------------------------------------
+  atacante:
+    # Como construir a imagem deste serviço.
+    build:
+      # Pasta onde está o Dockerfile.
+      context: .
+      # Estágio "cliente": tem nmap, ssh e curl.
+      target: cliente
+    # Imagem de testes (a mesma do host interno).
+    image: segtrab/cliente:1.0
+    # Nome fixo do container.
+    container_name: segtrab-atacante
+    # Nome de máquina mostrado nos logs.
+    hostname: atacante
+    # Init mínimo como PID 1 (o "sleep infinity" sozinho ignora o sinal de desligar e atrasa o "down").
+    init: true
+    # Capacidades extras do Linux concedidas ao container.
+    cap_add:
+      # Necessário apenas para criar a rota até a LAN passando pelo servidor.
+      - NET_ADMIN
+    # Script de inicialização do atacante (cria a rota e fica aguardando comandos).
+    command: ["/scripts/entrypoint-atacante.sh"]
+    # O atacante só está na WAN (como alguém na internet).
+    networks:
+      # Interface na rede externa.
+      wan:
+        # IP estático do atacante na WAN.
+        ipv4_address: 10.88.0.20
+
+  # ---------------------------------------------------------------------------
+  # INTERNO: estação do administrador na rede interna (host protegido pela FORWARD)
+  # ---------------------------------------------------------------------------
+  interno:
+    # Como construir a imagem deste serviço.
+    build:
+      # Pasta onde está o Dockerfile.
+      context: .
+      # Estágio "cliente" (mesma imagem do atacante, com papel diferente).
+      target: cliente
+    # Imagem de testes.
+    image: segtrab/cliente:1.0
+    # Nome fixo do container.
+    container_name: segtrab-interno
+    # Nome de máquina mostrado nos logs.
+    hostname: interno
+    # Init mínimo como PID 1 (desligamento rápido).
+    init: true
+    # Capacidades extras do Linux concedidas ao container.
+    cap_add:
+      # Necessário apenas para apontar a rota padrão para o servidor (firewall).
+      - NET_ADMIN
+    # Script de inicialização: define a rota padrão e gera o par de chaves SSH do administrador.
+    command: ["/scripts/entrypoint-interno.sh"]
+    # Volumes montados no container.
+    volumes:
+      # Mesmo volume do servidor: aqui ele é gravável, pois é esta estação que publica a chave pública.
+      - chave_admin:/publicar_chave
+    # O host interno só está na LAN.
+    networks:
+      # Interface na rede interna.
+      lan:
+        # IP estático do host interno na LAN.
+        ipv4_address: 10.88.1.20
+
+# -----------------------------------------------------------------------------
+# Redes próprias e isoladas (faixas 10.88.x.x livres na máquina, sem conflito com outros projetos)
+# -----------------------------------------------------------------------------
+networks:
+  # Rede externa (internet simulada).
+  wan:
+    # Nome real da rede no Docker.
+    name: segtrab_wan
+    # Rede só IPv4: o firewall é iptables (IPv4). Sem isto o Docker Desktop pode dar IPv6 aos containers
+    # e o tráfego IPv6 não passaria pelas regras do firewall.sh.
+    enable_ipv6: false
+    # Plano de endereçamento da rede.
+    ipam:
+      # Configuração da faixa de IPs.
+      config:
+        # Faixa da rede externa; o Docker usa 10.88.0.1 como gateway ("provedor de internet").
+        - subnet: 10.88.0.0/24
+  # Rede interna da prefeitura.
+  lan:
+    # Nome real da rede no Docker.
+    name: segtrab_lan
+    # Mesmo motivo da WAN: rede somente IPv4.
+    enable_ipv6: false
+    # Plano de endereçamento da rede.
+    ipam:
+      # Configuração da faixa de IPs.
+      config:
+        # Faixa da rede interna da prefeitura.
+        - subnet: 10.88.1.0/24
+
+# -----------------------------------------------------------------------------
+# Volume nomeado que transporta APENAS a chave pública do administrador (interno -> servidor)
+# -----------------------------------------------------------------------------
+volumes:
+  # Volume da chave pública.
+  chave_admin:
+    # Nome real do volume no Docker ("docker compose down -v" apaga).
+    name: segtrab_chave_admin
