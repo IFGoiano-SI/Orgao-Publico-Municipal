@@ -1,0 +1,85 @@
+# =============================================================================
+# sshd_config — Configuração ENDURECIDA do OpenSSH (Grupo 8 — Órgão Público Municipal)
+# Instalada pelo entrypoint em /etc/ssh/sshd_config (substitui o arquivo inteiro).
+#
+# Padrão de comentário: cada diretiva tem o comentário na linha ACIMA dela. O OpenSSH 9.6 do Ubuntu 24.04
+# aceita comentário no fim da linha, mas versões antigas rejeitam; em linha própria funciona em qualquer versão.
+# Não usamos "Include /etc/ssh/sshd_config.d/*.conf": nenhum arquivo extra pode desfazer este hardening.
+# Não usamos TCP Wrapper (/etc/hosts.allow e /etc/hosts.deny): quem pode chegar à porta 2222 já é decidido pelo firewall (iptables, com limite por IP) e quem pode autenticar, pelo AllowUsers com chave.
+# =============================================================================
+
+# --- Requisito: alteração da porta padrão ---
+# Porta 2222 em vez da 22: tira o serviço do alvo dos robôs que varrem só a porta 22.
+Port 2222
+# Escuta só IPv4: o firewall (iptables) filtra IPv4, então nenhum serviço fica exposto por IPv6 sem filtro.
+AddressFamily inet
+
+# --- Requisito: bloqueio de login direto do root ---
+# O root não entra por SSH nem com chave; o administrador entra com o próprio usuário (rastreabilidade).
+PermitRootLogin no
+
+# --- Requisito: limitação de usuários permitidos ---
+# Lista branca: SOMENTE o usuário secadmin pode autenticar. Qualquer outro nome é recusado antes da senha/chave.
+AllowUsers secadmin
+
+# --- Requisito: autenticação exclusiva por chave pública/privada ---
+# Habilita a autenticação por par de chaves.
+PubkeyAuthentication yes
+# Exige que o ÚNICO método aceito seja chave pública (garantia explícita, mesmo se outro método fosse ligado).
+AuthenticationMethods publickey
+# Desliga login por senha (elimina força bruta de senhas).
+PasswordAuthentication no
+# Desliga o "teclado interativo", que é outra forma de pedir senha.
+KbdInteractiveAuthentication no
+# Nunca aceita conta com senha vazia.
+PermitEmptyPasswords no
+# Sem PAM: no container não há systemd/logind e a autenticação é 100% por chave, então o PAM é desnecessário.
+# (Em uma VM Ubuntu "de verdade" mantém-se UsePAM yes com as duas linhas de senha acima em "no".)
+UsePAM no
+# Recusa a chave se a pasta/arquivo do usuário tiver permissões inseguras (ex.: gravável por outros).
+StrictModes yes
+
+# --- Mitigação de força bruta e DoS (complementa o rate-limiting do firewall.sh) ---
+# Máximo de 3 tentativas de autenticação por conexão.
+MaxAuthTries 3
+# Derruba quem conecta e não autentica em 20 segundos (conexões "penduradas" gastam recursos).
+LoginGraceTime 20
+# Conexões ainda não autenticadas: a partir de 10 o sshd começa a recusar 30% delas; com 60, recusa todas.
+MaxStartups 10:30:60
+# Envia um "você está aí?" a cada 300 s para sessões ociosas...
+ClientAliveInterval 300
+# ...e encerra a sessão após 2 falhas seguidas (sessão abandonada não fica aberta).
+ClientAliveCountMax 2
+
+# --- Redução de superfície de ataque ---
+# Sem interface gráfica remota (servidor não tem X11).
+X11Forwarding no
+# Sem túneis de porta: impede usar o SSH para "pular" o firewall e alcançar a LAN.
+AllowTcpForwarding no
+# Sem repasse do agente de chaves do cliente (evita roubo de credenciais no servidor).
+AllowAgentForwarding no
+# Sem túneis de rede (VPN improvisada via SSH).
+PermitTunnel no
+
+# --- Criptografia: só algoritmos modernos ---
+# Chaves de host oferecidas: Ed25519 (moderna) e RSA (compatibilidade com clientes antigos).
+HostKey /etc/ssh/ssh_host_ed25519_key
+# Segunda chave de host.
+HostKey /etc/ssh/ssh_host_rsa_key
+# Assinaturas de chave de host aceitas: Ed25519 e RSA com SHA-2.
+HostKeyAlgorithms ssh-ed25519,rsa-sha2-512,rsa-sha2-256
+# Troca de chaves: híbrida pós-quântica, Curve25519 e Diffie-Hellman de 4096/8192 bits.
+KexAlgorithms sntrup761x25519-sha512@openssh.com,curve25519-sha256,curve25519-sha256@libssh.org,diffie-hellman-group16-sha512,diffie-hellman-group18-sha512
+# Cifras: modos autenticados (AEAD) e AES-CTR.
+Ciphers chacha20-poly1305@openssh.com,aes256-gcm@openssh.com,aes128-gcm@openssh.com,aes256-ctr,aes192-ctr,aes128-ctr
+# Integridade das mensagens: SHA-2 e UMAC-128 no modo "encrypt-then-mac".
+MACs hmac-sha2-512-etm@openssh.com,hmac-sha2-256-etm@openssh.com,umac-128-etm@openssh.com
+# O banner mostra só a versão do OpenSSH, sem o número do pacote do Ubuntu.
+DebianBanner no
+
+# --- Auditoria ---
+# Log detalhado: registra impressão digital da chave usada, usuário e IP de cada tentativa.
+LogLevel VERBOSE
+
+# Mantém SFTP/SCP (pelo sftp embutido) para troca segura de arquivos, como o arquivo GPG cifrado.
+Subsystem sftp internal-sftp
