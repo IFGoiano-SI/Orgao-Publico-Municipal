@@ -1,0 +1,22 @@
+# Tentativa de SSH como root (bloqueada)
+# Gerado em: 2026-11-22 18:30:20 UTC
+
+$ docker exec segtrab-atacante ssh -T -p 2222 -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR root@10.88.0.10
+root@10.88.0.10: Permission denied (publickey).
+
+## Log do sshd no servidor (LogLevel VERBOSE):
+User root from 10.88.0.20 not allowed because not listed in AllowUsers
+Connection closed by invalid user root 10.88.0.20 port 51400 [preauth]
+
+## Configuracao efetiva do sshd (sshd -T):
+$ docker exec segtrab-servidor sh -c 'sshd -T | grep -e ^port -e ^permitrootlogin -e ^allowusers -e ^pubkeyauthentication -e ^authenticationmethods -e ^passwordauthentication -e ^kbdinteractiveauthentication -e ^maxauthtries -e ^usepam'
+port 2222
+usepam no
+maxauthtries 3
+permitrootlogin no
+pubkeyauthentication yes
+passwordauthentication no
+kbdinteractiveauthentication no
+allowusers secadmin
+authenticationmethods publickey
+

@@ -1,0 +1,12 @@
+# SSH: administrador entra com chave; senha e recusada
+# Gerado em: 2026-11-22 18:30:21 UTC
+
+$ docker exec segtrab-interno ssh -p 2222 -o BatchMode=yes -o StrictHostKeyChecking=accept-new secadmin@10.88.1.10 'echo LOGIN-OK; whoami; hostname'
+Warning: Permanently added '[10.88.1.10]:2222' (ED25519) to the list of known hosts.
+LOGIN-OK
+secadmin
+servidor
+
+$ docker exec segtrab-atacante ssh -T -p 2222 -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o PubkeyAuthentication=no -o PreferredAuthentications=password,keyboard-interactive secadmin@10.88.0.10
+secadmin@10.88.0.10: Permission denied (publickey).
+
