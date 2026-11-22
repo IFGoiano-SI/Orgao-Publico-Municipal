@@ -1,0 +1,34 @@
+# Nmap ANTES do firewall (regras removidas temporariamente)
+# Gerado em: 2026-11-22 18:30:00 UTC
+
+$ docker exec segtrab-servidor /scripts/firewall.sh parar
+[firewall] PARADO: tudo liberado. Use apenas para a evidencia 'antes' e rode 'firewall.sh iniciar' em seguida.
+
+## Sem firewall: portas sem servico respondem "closed" (o servidor se revela) e a LAN fica alcancavel pela WAN.
+$ docker exec segtrab-atacante nmap -Pn -p 1-1024,2222,3306,5432 10.88.0.10
+Starting Nmap 7.94SVN ( https://nmap.org ) at 2026-11-22 18:30 UTC
+Nmap scan report for segtrab-servidor.segtrab_wan (10.88.0.10)
+Host is up (0.000020s latency).
+Not shown: 1024 closed tcp ports (reset)
+PORT     STATE SERVICE
+80/tcp   open  http
+443/tcp  open  https
+2222/tcp open  EtherNetIP-1
+MAC Address: 62:0E:C7:E8:C3:9B (Unknown)
+
+Nmap done: 1 IP address (1 host up) scanned in 0.19 seconds
+
+$ docker exec segtrab-atacante nmap -Pn -p 22,80,443,445,3389 10.88.1.20
+Starting Nmap 7.94SVN ( https://nmap.org ) at 2026-11-22 18:30 UTC
+Nmap scan report for 10.88.1.20
+Host is up (0.000096s latency).
+
+PORT     STATE  SERVICE
+22/tcp   closed ssh
+80/tcp   closed http
+443/tcp  closed https
+445/tcp  closed microsoft-ds
+3389/tcp closed ms-wbt-server
+
+Nmap done: 1 IP address (1 host up) scanned in 0.14 seconds
+

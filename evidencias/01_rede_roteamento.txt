@@ -1,0 +1,33 @@
+# IPs estaticos e tabela de roteamento dos 3 hosts
+# Gerado em: 2026-11-22 18:29:59 UTC
+
+$ docker exec segtrab-servidor ip -brief -4 addr show
+lo               UNKNOWN        127.0.0.1/8 
+eth0@if153       UP             10.88.0.10/24 
+eth1@if154       UP             10.88.1.10/24 
+
+$ docker exec segtrab-servidor ip route show
+default via 10.88.0.1 dev eth0 
+10.88.0.0/24 dev eth0 proto kernel scope link src 10.88.0.10 
+10.88.1.0/24 dev eth1 proto kernel scope link src 10.88.1.10 
+
+$ docker exec segtrab-atacante ip -brief -4 addr show
+lo               UNKNOWN        127.0.0.1/8 
+eth0@if155       UP             10.88.0.20/24 
+
+$ docker exec segtrab-atacante ip route show
+default via 10.88.0.1 dev eth0 
+10.88.0.0/24 dev eth0 proto kernel scope link src 10.88.0.20 
+10.88.1.0/24 via 10.88.0.10 dev eth0 
+
+$ docker exec segtrab-interno ip -brief -4 addr show
+lo               UNKNOWN        127.0.0.1/8 
+eth0@if152       UP             10.88.1.20/24 
+
+$ docker exec segtrab-interno ip route show
+default via 10.88.1.10 dev eth0 
+10.88.1.0/24 dev eth0 proto kernel scope link src 10.88.1.20 
+
+$ docker exec segtrab-servidor sysctl net.ipv4.ip_forward
+net.ipv4.ip_forward = 1
+

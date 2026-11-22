@@ -1,0 +1,36 @@
+# Nmap DEPOIS do firewall (firewall.sh iniciar)
+# Gerado em: 2026-11-22 18:30:01 UTC
+
+$ docker exec segtrab-servidor /scripts/firewall.sh iniciar
+[firewall] WAN=eth0 (10.88.0.10)  LAN=eth1 (10.88.1.10)
+[firewall] Rate-limiting POR IP de origem (hashlimit).
+[firewall] Regras aplicadas e salvas em /etc/iptables/rules.v4
+
+## Com firewall: so 80, 443 e 2222 abertas; o resto "filtered" (descartado sem resposta). A LAN fica inalcancavel.
+$ docker exec segtrab-atacante nmap -Pn -p 1-1024,2222,3306,5432 10.88.0.10
+Starting Nmap 7.94SVN ( https://nmap.org ) at 2026-11-22 18:30 UTC
+Nmap scan report for segtrab-servidor.segtrab_wan (10.88.0.10)
+Host is up (0.00021s latency).
+Not shown: 1024 filtered tcp ports (no-response)
+PORT     STATE SERVICE
+80/tcp   open  http
+443/tcp  open  https
+2222/tcp open  EtherNetIP-1
+MAC Address: 62:0E:C7:E8:C3:9B (Unknown)
+
+Nmap done: 1 IP address (1 host up) scanned in 4.78 seconds
+
+$ docker exec segtrab-atacante nmap -Pn -p 22,80,443,445,3389 10.88.1.20
+Starting Nmap 7.94SVN ( https://nmap.org ) at 2026-11-22 18:30 UTC
+Nmap scan report for 10.88.1.20
+Host is up.
+
+PORT     STATE    SERVICE
+22/tcp   filtered ssh
+80/tcp   filtered http
+443/tcp  filtered https
+445/tcp  filtered microsoft-ds
+3389/tcp filtered ms-wbt-server
+
+Nmap done: 1 IP address (1 host up) scanned in 3.20 seconds
+
