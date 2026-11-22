@@ -1,0 +1,57 @@
+# Deteccao automatica de alteracao por hash SHA-256
+# Gerado em: 2026-11-22 18:31:06 UTC
+
+$ docker exec segtrab-servidor /scripts/verifica_integridade.sh check
+2026-11-22 18:31:06 [OK] Integridade preservada (contas, firewall, portal, nginx e SSH).
+
+## Ataque simulado 1: criacao de usuario nao autorizado (altera /etc/passwd e /etc/shadow).
+$ docker exec segtrab-servidor useradd intruso
+
+
+## Aguardando a verificacao automatica do cron (ate 60 s)...
+## Alerta emitido AUTOMATICAMENTE pelo cron no log do container (docker logs):
+2026-11-22 18:32:01 [ALERTA] Alteracao NAO autorizada detectada!
+/etc/passwd: FAILED
+/etc/shadow: FAILED
+
+## Ataque simulado 2: regra "backdoor" inserida no firewall em execucao.
+$ docker exec segtrab-servidor iptables -I INPUT 1 -p tcp --dport 4444 -j ACCEPT
+
+
+$ docker exec segtrab-servidor /scripts/verifica_integridade.sh check
+2026-11-22 18:32:12 [ALERTA] Alteracao NAO autorizada detectada!
+/etc/passwd: FAILED
+/etc/shadow: FAILED
+/var/lib/integridade/regras_ativas.rules: FAILED
+sha256sum: WARNING: 3 computed checksums did NOT match
+
+## Correcao: remove o usuario e reaplica o firewall aprovado -> integridade volta a OK.
+$ docker exec segtrab-servidor userdel intruso
+
+
+$ docker exec segtrab-servidor /scripts/firewall.sh iniciar
+[firewall] WAN=eth0 (10.88.0.10)  LAN=eth1 (10.88.1.10)
+[firewall] Rate-limiting POR IP de origem (hashlimit).
+[firewall] Regras aplicadas e salvas em /etc/iptables/rules.v4
+
+$ docker exec segtrab-servidor /scripts/verifica_integridade.sh check
+2026-11-22 18:32:13 [OK] Integridade preservada (contas, firewall, portal, nginx e SSH).
+
+## Trilha de auditoria (/var/log/integridade.log):
+$ docker exec segtrab-servidor tail -n 15 /var/log/integridade.log
+2026-11-22 18:30:01 [ALERTA] Alteracao NAO autorizada detectada!
+2026-11-22 18:30:01 [ALERTA] /var/lib/integridade/regras_ativas.rules: FAILED
+2026-11-22 18:30:01 [ALERTA] sha256sum: WARNING: 1 computed checksum did NOT match
+2026-11-22 18:31:01 [OK] Integridade preservada.
+2026-11-22 18:31:06 [OK] Integridade preservada.
+2026-11-22 18:32:01 [ALERTA] Alteracao NAO autorizada detectada!
+2026-11-22 18:32:01 [ALERTA] /etc/passwd: FAILED
+2026-11-22 18:32:01 [ALERTA] /etc/shadow: FAILED
+2026-11-22 18:32:01 [ALERTA] sha256sum: WARNING: 2 computed checksums did NOT match
+2026-11-22 18:32:12 [ALERTA] Alteracao NAO autorizada detectada!
+2026-11-22 18:32:12 [ALERTA] /etc/passwd: FAILED
+2026-11-22 18:32:12 [ALERTA] /etc/shadow: FAILED
+2026-11-22 18:32:12 [ALERTA] /var/lib/integridade/regras_ativas.rules: FAILED
+2026-11-22 18:32:12 [ALERTA] sha256sum: WARNING: 3 computed checksums did NOT match
+2026-11-22 18:32:13 [OK] Integridade preservada.
+

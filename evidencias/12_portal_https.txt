@@ -1,0 +1,30 @@
+# Portal da Transparencia: HTTP redireciona para HTTPS
+# Gerado em: 2026-11-22 18:32:13 UTC
+
+$ docker exec segtrab-atacante curl -sI http://10.88.0.10
+HTTP/1.1 301 Moved Permanently
+Server: nginx
+Date: Sun, 22 Nov 2026 18:32:13 GMT
+Content-Type: text/html
+Content-Length: 162
+Connection: keep-alive
+Location: https://10.88.0.10/
+
+
+$ docker exec segtrab-atacante curl -skI https://10.88.0.10
+HTTP/1.1 200 OK
+Server: nginx
+Date: Sun, 22 Nov 2026 18:32:14 GMT
+Content-Type: text/html
+Content-Length: 763
+Last-Modified: Sun, 22 Nov 2026 00:10:58 GMT
+Connection: keep-alive
+ETag: "6b023312-2fb"
+Strict-Transport-Security: max-age=31536000
+X-Content-Type-Options: nosniff
+X-Frame-Options: DENY
+Content-Security-Policy: default-src 'self'
+Referrer-Policy: no-referrer
+Accept-Ranges: bytes
+
+

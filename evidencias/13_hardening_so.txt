@@ -1,0 +1,31 @@
+# Hardening do SO: permissoes, pacotes, atualizacoes e sudo
+# Gerado em: 2026-11-22 18:32:14 UTC
+
+$ docker exec segtrab-servidor ls -ld /etc /etc/passwd /etc/shadow /etc/ssh/sshd_config /var/log /root /etc/iptables/rules.v4
+drwxr-xr-x 1 root root   4096 Nov 22 18:32 /etc
+-rw------- 1 root root   2121 Nov 22 18:32 /etc/iptables/rules.v4
+-rw-r--r-- 1 root root   1054 Nov 22 18:32 /etc/passwd
+-rw-r----- 1 root shadow  582 Nov 22 18:32 /etc/shadow
+-rw------- 1 root root   4730 Nov 22 18:29 /etc/ssh/sshd_config
+drwx------ 1 root root   4096 Nov 22 18:30 /root
+drwxr-x--- 1 root root   4096 Nov 22 18:29 /var/log
+
+## Pacotes desnecessarios: nmap, telnet, ftp e curl nao existem no servidor (which nao encontra nenhum):
+$ docker exec segtrab-servidor sh -c 'which nmap telnet ftp curl || echo nenhum-encontrado'
+nenhum-encontrado
+
+$ docker exec segtrab-servidor sh -c 'dpkg -l | grep -c ^ii'
+153
+
+## Atualizacoes: lista vazia abaixo de Listing... = nenhum pacote pendente. Se aparecer algum, saiu atualizacao depois do ultimo build (docker compose build --no-cache resolve).
+$ docker exec segtrab-servidor sh -c 'apt-get update -qq >/dev/null 2>&1 && apt list --upgradable 2>/dev/null || echo FALHA-sem-acesso-ao-repositorio; rm -rf /var/lib/apt/lists/*'
+Listing...
+
+## Elevacao rastreavel: secadmin entra com chave e usa sudo, e o comando fica em /var/log/sudo.log:
+$ docker exec segtrab-interno ssh -p 2222 -o BatchMode=yes -o StrictHostKeyChecking=accept-new secadmin@10.88.1.10 'sudo -n id -un'
+root
+
+$ docker exec segtrab-servidor tail -n 2 /var/log/sudo.log
+Nov 22 18:32:26 : secadmin : PWD=/home/secadmin ; USER=root ;
+    COMMAND=/usr/bin/id -un
+

@@ -1,0 +1,62 @@
+# Regras em vigor (com contadores) e regras salvas
+# Gerado em: 2026-11-22 18:32:13 UTC
+
+$ docker exec segtrab-servidor /scripts/firewall.sh status
+Chain INPUT (policy DROP 0 packets, 0 bytes)
+num   pkts bytes target     prot opt in     out     source               destination         
+1        0     0 ACCEPT     0    --  lo     *       0.0.0.0/0            0.0.0.0/0           
+2        0     0 DROP       6    --  *      *       0.0.0.0/0            0.0.0.0/0            tcp flags:0x3F/0x00
+3        0     0 DROP       6    --  *      *       0.0.0.0/0            0.0.0.0/0            tcp flags:0x3F/0x3F
+4        0     0 DROP       6    --  *      *       0.0.0.0/0            0.0.0.0/0            tcp flags:0x3F/0x29
+5        0     0 DROP       6    --  *      *       0.0.0.0/0            0.0.0.0/0            tcp flags:0x03/0x03
+6        0     0 DROP       6    --  *      *       0.0.0.0/0            0.0.0.0/0            tcp flags:0x06/0x06
+7        0     0 DROP       0    --  *      *       0.0.0.0/0            0.0.0.0/0            ctstate INVALID
+8        0     0 DROP       6    --  *      *       0.0.0.0/0            0.0.0.0/0            tcp flags:!0x17/0x02 ctstate NEW
+9        0     0 ACCEPT     1    --  *      *       0.0.0.0/0            0.0.0.0/0            icmptype 8 limit: avg 1/sec burst 4
+10       0     0 DROP       1    --  *      *       0.0.0.0/0            0.0.0.0/0            icmptype 8
+11       0     0 ACCEPT     0    --  *      *       0.0.0.0/0            0.0.0.0/0            ctstate RELATED,ESTABLISHED
+12       0     0 ACCEPT     6    --  eth0   *       0.0.0.0/0            0.0.0.0/0            tcp dpt:2222 ctstate NEW limit: up to 3/min burst 5 mode srcip
+13       0     0 ACCEPT     6    --  eth1   *       0.0.0.0/0            0.0.0.0/0            tcp dpt:2222 ctstate NEW limit: up to 3/min burst 5 mode srcip
+14       0     0 ACCEPT     6    --  eth0   *       0.0.0.0/0            0.0.0.0/0            multiport dports 80,443 ctstate NEW limit: up to 50/sec burst 100 mode srcip htable-expire 60000
+15       0     0 ACCEPT     6    --  eth1   *       0.0.0.0/0            0.0.0.0/0            multiport dports 80,443 ctstate NEW limit: up to 50/sec burst 100 mode srcip htable-expire 60000
+16       0     0 LOG        0    --  *      *       0.0.0.0/0            0.0.0.0/0            limit: avg 5/min burst 5 LOG flags 0 level 4 prefix "[FW-INPUT-DROP] "
+
+Chain FORWARD (policy DROP 0 packets, 0 bytes)
+num   pkts bytes target     prot opt in     out     source               destination         
+1        0     0 DROP       0    --  *      *       0.0.0.0/0            0.0.0.0/0            ctstate INVALID
+2        0     0 ACCEPT     0    --  *      *       0.0.0.0/0            0.0.0.0/0            ctstate RELATED,ESTABLISHED
+3        0     0 ACCEPT     6    --  eth1   eth0    10.88.1.0/24         0.0.0.0/0            multiport dports 53,80,443 ctstate NEW
+4        0     0 ACCEPT     17   --  eth1   eth0    10.88.1.0/24         0.0.0.0/0            multiport dports 53 ctstate NEW
+5        0     0 LOG        0    --  *      *       0.0.0.0/0            0.0.0.0/0            limit: avg 5/min burst 5 LOG flags 0 level 4 prefix "[FW-FORWARD-DROP] "
+
+Chain OUTPUT (policy ACCEPT 0 packets, 0 bytes)
+num   pkts bytes target     prot opt in     out     source               destination         
+
+$ docker exec segtrab-servidor cat /etc/iptables/rules.v4
+*filter
+:INPUT DROP [0:0]
+:FORWARD DROP [0:0]
+:OUTPUT ACCEPT [0:0]
+-A INPUT -i lo -j ACCEPT
+-A INPUT -p tcp -m tcp --tcp-flags FIN,SYN,RST,PSH,ACK,URG NONE -j DROP
+-A INPUT -p tcp -m tcp --tcp-flags FIN,SYN,RST,PSH,ACK,URG FIN,SYN,RST,PSH,ACK,URG -j DROP
+-A INPUT -p tcp -m tcp --tcp-flags FIN,SYN,RST,PSH,ACK,URG FIN,PSH,URG -j DROP
+-A INPUT -p tcp -m tcp --tcp-flags FIN,SYN FIN,SYN -j DROP
+-A INPUT -p tcp -m tcp --tcp-flags SYN,RST SYN,RST -j DROP
+-A INPUT -m conntrack --ctstate INVALID -j DROP
+-A INPUT -p tcp -m tcp ! --tcp-flags FIN,SYN,RST,ACK SYN -m conntrack --ctstate NEW -j DROP
+-A INPUT -p icmp -m icmp --icmp-type 8 -m limit --limit 1/sec --limit-burst 4 -j ACCEPT
+-A INPUT -p icmp -m icmp --icmp-type 8 -j DROP
+-A INPUT -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
+-A INPUT -i eth0 -p tcp -m tcp --dport 2222 -m conntrack --ctstate NEW -m hashlimit --hashlimit-upto 3/min --hashlimit-burst 5 --hashlimit-mode srcip --hashlimit-name ssh_wan -j ACCEPT
+-A INPUT -i eth1 -p tcp -m tcp --dport 2222 -m conntrack --ctstate NEW -m hashlimit --hashlimit-upto 3/min --hashlimit-burst 5 --hashlimit-mode srcip --hashlimit-name ssh_lan -j ACCEPT
+-A INPUT -i eth0 -p tcp -m multiport --dports 80,443 -m conntrack --ctstate NEW -m hashlimit --hashlimit-upto 50/sec --hashlimit-burst 100 --hashlimit-mode srcip --hashlimit-name portal_wan --hashlimit-htable-expire 60000 -j ACCEPT
+-A INPUT -i eth1 -p tcp -m multiport --dports 80,443 -m conntrack --ctstate NEW -m hashlimit --hashlimit-upto 50/sec --hashlimit-burst 100 --hashlimit-mode srcip --hashlimit-name portal_lan --hashlimit-htable-expire 60000 -j ACCEPT
+-A INPUT -m limit --limit 5/min -j LOG --log-prefix "[FW-INPUT-DROP] "
+-A FORWARD -m conntrack --ctstate INVALID -j DROP
+-A FORWARD -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
+-A FORWARD -s 10.88.1.0/24 -i eth1 -o eth0 -p tcp -m multiport --dports 53,80,443 -m conntrack --ctstate NEW -j ACCEPT
+-A FORWARD -s 10.88.1.0/24 -i eth1 -o eth0 -p udp -m multiport --dports 53 -m conntrack --ctstate NEW -j ACCEPT
+-A FORWARD -m limit --limit 5/min -j LOG --log-prefix "[FW-FORWARD-DROP] "
+COMMIT
+
