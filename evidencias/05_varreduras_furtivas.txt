@@ -1,0 +1,81 @@
+# Protecao contra port scanning (NULL, XMAS, FIN, ACK)
+# Gerado em: 2026-11-22 18:30:13 UTC
+
+$ docker exec segtrab-servidor /scripts/firewall.sh iniciar
+[firewall] WAN=eth0 (10.88.0.10)  LAN=eth1 (10.88.1.10)
+[firewall] Rate-limiting POR IP de origem (hashlimit).
+[firewall] Regras aplicadas e salvas em /etc/iptables/rules.v4
+
+$ docker exec segtrab-atacante nmap -Pn -sN -p 80,443,2222 10.88.0.10
+Starting Nmap 7.94SVN ( https://nmap.org ) at 2026-11-22 18:30 UTC
+Nmap scan report for segtrab-servidor.segtrab_wan (10.88.0.10)
+Host is up (0.00012s latency).
+
+PORT     STATE         SERVICE
+80/tcp   open|filtered http
+443/tcp  open|filtered https
+2222/tcp open|filtered EtherNetIP-1
+MAC Address: 62:0E:C7:E8:C3:9B (Unknown)
+
+Nmap done: 1 IP address (1 host up) scanned in 1.37 seconds
+
+$ docker exec segtrab-atacante nmap -Pn -sX -p 80,443,2222 10.88.0.10
+Starting Nmap 7.94SVN ( https://nmap.org ) at 2026-11-22 18:30 UTC
+Nmap scan report for segtrab-servidor.segtrab_wan (10.88.0.10)
+Host is up (0.000038s latency).
+
+PORT     STATE         SERVICE
+80/tcp   open|filtered http
+443/tcp  open|filtered https
+2222/tcp open|filtered EtherNetIP-1
+MAC Address: 62:0E:C7:E8:C3:9B (Unknown)
+
+Nmap done: 1 IP address (1 host up) scanned in 1.40 seconds
+
+$ docker exec segtrab-atacante nmap -Pn -sF -p 80,443,2222 10.88.0.10
+Starting Nmap 7.94SVN ( https://nmap.org ) at 2026-11-22 18:30 UTC
+Nmap scan report for segtrab-servidor.segtrab_wan (10.88.0.10)
+Host is up (0.000078s latency).
+
+PORT     STATE         SERVICE
+80/tcp   open|filtered http
+443/tcp  open|filtered https
+2222/tcp open|filtered EtherNetIP-1
+MAC Address: 62:0E:C7:E8:C3:9B (Unknown)
+
+Nmap done: 1 IP address (1 host up) scanned in 1.36 seconds
+
+$ docker exec segtrab-atacante nmap -Pn -sA -p 80,443,2222 10.88.0.10
+Starting Nmap 7.94SVN ( https://nmap.org ) at 2026-11-22 18:30 UTC
+Nmap scan report for segtrab-servidor.segtrab_wan (10.88.0.10)
+Host is up (0.000063s latency).
+
+PORT     STATE    SERVICE
+80/tcp   filtered http
+443/tcp  filtered https
+2222/tcp filtered EtherNetIP-1
+MAC Address: 62:0E:C7:E8:C3:9B (Unknown)
+
+Nmap done: 1 IP address (1 host up) scanned in 1.35 seconds
+
+## Contadores: regra 2 = NULL scan, regra 4 = XMAS scan, regra 7 (INVALID) e regra 8 (conexao nova sem SYN) = FIN e ACK scans.
+$ docker exec segtrab-servidor iptables -L INPUT -n -v --line-numbers
+Chain INPUT (policy DROP 0 packets, 0 bytes)
+num   pkts bytes target     prot opt in     out     source               destination         
+1        0     0 ACCEPT     0    --  lo     *       0.0.0.0/0            0.0.0.0/0           
+2        6   240 DROP       6    --  *      *       0.0.0.0/0            0.0.0.0/0            tcp flags:0x3F/0x00
+3        0     0 DROP       6    --  *      *       0.0.0.0/0            0.0.0.0/0            tcp flags:0x3F/0x3F
+4        6   240 DROP       6    --  *      *       0.0.0.0/0            0.0.0.0/0            tcp flags:0x3F/0x29
+5        0     0 DROP       6    --  *      *       0.0.0.0/0            0.0.0.0/0            tcp flags:0x03/0x03
+6        0     0 DROP       6    --  *      *       0.0.0.0/0            0.0.0.0/0            tcp flags:0x06/0x06
+7        6   240 DROP       0    --  *      *       0.0.0.0/0            0.0.0.0/0            ctstate INVALID
+8        6   240 DROP       6    --  *      *       0.0.0.0/0            0.0.0.0/0            tcp flags:!0x17/0x02 ctstate NEW
+9        0     0 ACCEPT     1    --  *      *       0.0.0.0/0            0.0.0.0/0            icmptype 8 limit: avg 1/sec burst 4
+10       0     0 DROP       1    --  *      *       0.0.0.0/0            0.0.0.0/0            icmptype 8
+11       0     0 ACCEPT     0    --  *      *       0.0.0.0/0            0.0.0.0/0            ctstate RELATED,ESTABLISHED
+12       0     0 ACCEPT     6    --  eth0   *       0.0.0.0/0            0.0.0.0/0            tcp dpt:2222 ctstate NEW limit: up to 3/min burst 5 mode srcip
+13       0     0 ACCEPT     6    --  eth1   *       0.0.0.0/0            0.0.0.0/0            tcp dpt:2222 ctstate NEW limit: up to 3/min burst 5 mode srcip
+14       0     0 ACCEPT     6    --  eth0   *       0.0.0.0/0            0.0.0.0/0            multiport dports 80,443 ctstate NEW limit: up to 50/sec burst 100 mode srcip htable-expire 60000
+15       0     0 ACCEPT     6    --  eth1   *       0.0.0.0/0            0.0.0.0/0            multiport dports 80,443 ctstate NEW limit: up to 50/sec burst 100 mode srcip htable-expire 60000
+16       0     0 LOG        0    --  *      *       0.0.0.0/0            0.0.0.0/0            limit: avg 5/min burst 5 LOG flags 0 level 4 prefix "[FW-INPUT-DROP] "
+
