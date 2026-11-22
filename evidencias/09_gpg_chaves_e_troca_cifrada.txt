@@ -1,0 +1,66 @@
+# GPG: geracao, assinatura, troca cifrada e decifragem
+# Gerado em: 2026-11-22 18:30:58 UTC
+
+$ docker exec segtrab-servidor /scripts/gpg_demo.sh
+== 1) Gerando um par de chaves para cada administrador ==
+   chave criada: admin1@prefeitura-grupo8.local
+   chave criada: admin2@prefeitura-grupo8.local
+   chave criada: admin3@prefeitura-grupo8.local
+== 2) Trocando chaves publicas e assinando as chaves dos colegas ==
+   admin1 assinou a chave de admin2
+   admin1 assinou a chave de admin3
+   admin2 assinou a chave de admin1
+   admin2 assinou a chave de admin3
+   admin3 assinou a chave de admin1
+   admin3 assinou a chave de admin2
+== 3) Exportando a chave publica do grupo ==
+   arquivo gerado: entregaveis/chave_publica_grupo8.asc
+/root/gpg_lab/grupo/pubring.kbx
+-------------------------------
+pub   ed25519 2026-11-22 [SC] [expires: 2027-11-22]
+      EE19BA44420B7A115AB946D51C277CF893222BE2
+uid           [ unknown] Administrador admin1 - Prefeitura Grupo 8 <admin1@prefeitura-grupo8.local>
+sig!3        1C277CF893222BE2 2026-11-22  [self-signature]
+sig!         1968F6978EFF0040 2026-11-22  Administrador admin3 - Prefeitura Grupo 8 <admin3@prefeitura-grupo8.local>
+sig!         1D379111CFAA1C31 2026-11-22  Administrador admin2 - Prefeitura Grupo 8 <admin2@prefeitura-grupo8.local>
+sub   cv25519 2026-11-22 [E]
+sig!         1C277CF893222BE2 2026-11-22  [self-signature]
+
+pub   ed25519 2026-11-22 [SC] [expires: 2027-11-22]
+      57BACEFE46E6516C99F99E5E1D379111CFAA1C31
+uid           [ unknown] Administrador admin2 - Prefeitura Grupo 8 <admin2@prefeitura-grupo8.local>
+sig!3        1D379111CFAA1C31 2026-11-22  [self-signature]
+sig!         1968F6978EFF0040 2026-11-22  Administrador admin3 - Prefeitura Grupo 8 <admin3@prefeitura-grupo8.local>
+sig!         1C277CF893222BE2 2026-11-22  Administrador admin1 - Prefeitura Grupo 8 <admin1@prefeitura-grupo8.local>
+sub   cv25519 2026-11-22 [E]
+sig!         1D379111CFAA1C31 2026-11-22  [self-signature]
+
+pub   ed25519 2026-11-22 [SC] [expires: 2027-11-22]
+      6DADCAB7EB2DD81E02EA0A751968F6978EFF0040
+uid           [ unknown] Administrador admin3 - Prefeitura Grupo 8 <admin3@prefeitura-grupo8.local>
+sig!3        1968F6978EFF0040 2026-11-22  [self-signature]
+sig!         1C277CF893222BE2 2026-11-22  Administrador admin1 - Prefeitura Grupo 8 <admin1@prefeitura-grupo8.local>
+sig!         1D379111CFAA1C31 2026-11-22  Administrador admin2 - Prefeitura Grupo 8 <admin2@prefeitura-grupo8.local>
+sub   cv25519 2026-11-22 [E]
+sig!         1968F6978EFF0040 2026-11-22  [self-signature]
+
+== 4) admin1 cifra e assina o arquivo de credenciais para admin2 ==
+   arquivo cifrado: entregaveis/credenciais.env.asc (inicio do conteudo, ilegivel):
+-----BEGIN PGP MESSAGE-----
+
+hF4DzBD5hnbfXS0SAQdAAF35/AGyxVpxoESUTDpgz75T9izd66Lb5E+bHIcm1CIw
+pkb+CF42ZVmPHpbz1vvowyUCov1TRS1LQCvyJauF03IqSfZwYka5ZYxxQjPvd4br
+== 5) admin2 decifra o arquivo e confere a assinatura de admin1 ==
+# Configuracao do Portal da Transparencia - gerada em 2026-11-22 18:31 UTC
+DB_HOST=10.88.1.20
+DB_USUARIO=portal_transparencia
+DB_SENHA=CeNedTgoXQ+zOvvYkFd0InQl
+gpg: Signature made Sun Nov 22 18:31:06 2026 UTC
+gpg:                using EDDSA key EE19BA44420B7A115AB946D51C277CF893222BE2
+API_TOKEN_ESIC=tok_esic_70159ae74e0978777b2aec7a72bf2b37
+gpg: Good signature from "Administrador admin1 - Prefeitura Grupo 8 <admin1@prefeitura-grupo8.local>" [full]
+== 6) Intruso (sem a chave privada do destinatario) tenta decifrar ==
+gpg: decryption failed: No secret key
+   OK: o intruso NAO consegue ler as credenciais.
+== Demonstracao GPG concluida ==
+
