@@ -1,0 +1,66 @@
+# DoS no Portal da Transparencia x rate-limiting por IP de origem
+# Gerado em: 2026-11-22 18:30:32 UTC
+
+$ docker exec segtrab-servidor /scripts/firewall.sh iniciar
+[firewall] WAN=eth0 (10.88.0.10)  LAN=eth1 (10.88.1.10)
+[firewall] Rate-limiting POR IP de origem (hashlimit).
+[firewall] Regras aplicadas e salvas em /etc/iptables/rules.v4
+
+## O ataque roda em segundo plano no atacante enquanto a LAN acessa o portal:
+$ docker exec segtrab-interno curl -sk -o /dev/null -w 'LAN durante o ataque: HTTP %{http_code} em %{time_total}s' https://10.88.1.10
+LAN durante o ataque: HTTP 200 em 0.005374s
+
+## Resultado do ataque vindo da WAN:
+$ docker exec segtrab-atacante cat /tmp/dos.txt
+DoS simulado: 400 conexoes simultaneas em 10.88.0.10:80
+    158 aceitas
+    242 descartadas
+
+## SYN flood (nping, milhares de pacotes/s) de 10.88.0.20 enquanto um cidadao em 10.88.0.21 acessa o portal:
+$ docker exec segtrab-atacante sh -c 'ip addr add 10.88.0.21/24 dev eth0 2>/dev/null; ip -brief -4 addr show eth0'
+eth0@if155       UP             10.88.0.20/24 10.88.0.21/24 
+
+$ docker exec segtrab-servidor /scripts/firewall.sh iniciar
+[firewall] WAN=eth0 (10.88.0.10)  LAN=eth1 (10.88.1.10)
+[firewall] Rate-limiting POR IP de origem (hashlimit).
+[firewall] Regras aplicadas e salvas em /etc/iptables/rules.v4
+
+$ docker exec segtrab-atacante sh -c 'for i in 1 2 3 4 5; do curl -sk --interface 10.88.0.21 -m 2 -o /dev/null -w 'cidadao 10.88.0.21: HTTP %{http_code}\n' https://10.88.0.10; done'
+cidadao 10.88.0.21: HTTP 200
+cidadao 10.88.0.21: HTTP 200
+cidadao 10.88.0.21: HTTP 200
+cidadao 10.88.0.21: HTTP 200
+cidadao 10.88.0.21: HTTP 200
+
+$ docker exec segtrab-servidor sh -c 'iptables -L INPUT -n -v | head -1'
+Chain INPUT (policy DROP 230K packets, 9213K bytes)
+
+## Flood de ping: 40 pings em 2 s (limite de 1/s com rajada de 4).
+$ docker exec segtrab-atacante ping -c 40 -i 0.05 -q 10.88.0.10
+PING 10.88.0.10 (10.88.0.10) 56(84) bytes of data.
+
+--- 10.88.0.10 ping statistics ---
+40 packets transmitted, 6 received, 85% packet loss, time 2182ms
+rtt min/avg/max/mdev = 0.096/0.183/0.582/0.178 ms
+
+## Contadores: regras 9 e 10 (ping) aceitaram e descartaram, regra 14 (portal WAN) aceitou so o limite de cada IP e o excesso caiu na politica DROP.
+$ docker exec segtrab-servidor iptables -L INPUT -n -v --line-numbers
+Chain INPUT (policy DROP 1424K packets, 57M bytes)
+num   pkts bytes target     prot opt in     out     source               destination         
+1        0     0 ACCEPT     0    --  lo     *       0.0.0.0/0            0.0.0.0/0           
+2        0     0 DROP       6    --  *      *       0.0.0.0/0            0.0.0.0/0            tcp flags:0x3F/0x00
+3        0     0 DROP       6    --  *      *       0.0.0.0/0            0.0.0.0/0            tcp flags:0x3F/0x3F
+4        0     0 DROP       6    --  *      *       0.0.0.0/0            0.0.0.0/0            tcp flags:0x3F/0x29
+5        0     0 DROP       6    --  *      *       0.0.0.0/0            0.0.0.0/0            tcp flags:0x03/0x03
+6        0     0 DROP       6    --  *      *       0.0.0.0/0            0.0.0.0/0            tcp flags:0x06/0x06
+7        0     0 DROP       0    --  *      *       0.0.0.0/0            0.0.0.0/0            ctstate INVALID
+8        0     0 DROP       6    --  *      *       0.0.0.0/0            0.0.0.0/0            tcp flags:!0x17/0x02 ctstate NEW
+9        6   504 ACCEPT     1    --  *      *       0.0.0.0/0            0.0.0.0/0            icmptype 8 limit: avg 1/sec burst 4
+10      34  2856 DROP       1    --  *      *       0.0.0.0/0            0.0.0.0/0            icmptype 8
+11     893 39840 ACCEPT     0    --  *      *       0.0.0.0/0            0.0.0.0/0            ctstate RELATED,ESTABLISHED
+12       0     0 ACCEPT     6    --  eth0   *       0.0.0.0/0            0.0.0.0/0            tcp dpt:2222 ctstate NEW limit: up to 3/min burst 5 mode srcip
+13       0     0 ACCEPT     6    --  eth1   *       0.0.0.0/0            0.0.0.0/0            tcp dpt:2222 ctstate NEW limit: up to 3/min burst 5 mode srcip
+14     853 34220 ACCEPT     6    --  eth0   *       0.0.0.0/0            0.0.0.0/0            multiport dports 80,443 ctstate NEW limit: up to 50/sec burst 100 mode srcip htable-expire 60000
+15       0     0 ACCEPT     6    --  eth1   *       0.0.0.0/0            0.0.0.0/0            multiport dports 80,443 ctstate NEW limit: up to 50/sec burst 100 mode srcip htable-expire 60000
+16       6   240 LOG        0    --  *      *       0.0.0.0/0            0.0.0.0/0            limit: avg 5/min burst 5 LOG flags 0 level 4 prefix "[FW-INPUT-DROP] "
+
